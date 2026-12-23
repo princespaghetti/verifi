@@ -56,14 +56,19 @@ jobs:
         uses: actions/setup-go@v7
         with:
           go-version: '1.26.x'
+          # Hash different files in each job so each gets its own cache key.
+          # With a shared key, only the first job to finish saves its cache.
+          cache-dependency-path: |
+            go.mod
+            go.sum
 
-      - name: Install golangci-lint
-        run: |
-          # Install golangci-lint built with Go 1.26+
-          go install github.com/golangci/golangci-lint/cmd/golangci-lint@latest
-
+      # Downloads a prebuilt binary. It must be built with a Go version at or
+      # above the go line in go.mod, so bump this when moving to a newer Go.
       - name: Run golangci-lint
-        run: golangci-lint run --timeout=5m
+        uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.16.0
+          args: --timeout=5m
 
   build:
     name: Build with GoReleaser
@@ -82,6 +87,10 @@ jobs:
         uses: actions/setup-go@v7
         with:
           go-version: '1.26.x'
+          # Separate cache from the other jobs; see lint
+          cache-dependency-path: |
+            go.sum
+            .goreleaser.yml
 
       - name: Run GoReleaser (snapshot)
         uses: goreleaser/goreleaser-action@v7
