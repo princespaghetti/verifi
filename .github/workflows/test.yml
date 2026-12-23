@@ -64,10 +64,11 @@ jobs:
 
       # Downloads a prebuilt binary. It must be built with a Go version at or
       # above the go line in go.mod, so bump this when moving to a newer Go.
+      # Pinning the minor version picks up patch releases but not new checks.
       - name: Run golangci-lint
         uses: golangci/golangci-lint-action@v9
         with:
-          version: v2.16.0
+          version: v2.16
           args: --timeout=5m
 
   build:
