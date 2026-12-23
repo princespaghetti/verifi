@@ -3,8 +3,15 @@ package cli
 import (
 	"bytes"
 	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/x509"
+	"crypto/x509/pkix"
 	"encoding/json"
+	"encoding/pem"
 	"io"
+	"math/big"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -19,25 +26,29 @@ import (
 	"github.com/princespaghetti/verifi/internal/fetcher"
 )
 
-// validTestCert is a real self-signed certificate for testing
-const validTestCert = `-----BEGIN CERTIFICATE-----
-MIICoDCCAYgCCQD0S8sg5vCG5DANBgkqhkiG9w0BAQsFADASMRAwDgYDVQQDDAdU
-ZXN0IENBMB4XDTI1MTAyOTIzMTgwMloXDTI2MTAyOTIzMTgwMlowEjEQMA4GA1UE
-AwwHVGVzdCBDQTCCASIwDQYJKoZIhvcNAQEBBQADggEPADCCAQoCggEBAKlR1m2P
-1pXdb23Y2KVkltvgLLEaA2KWrjQipFd6cWoG+9rDKv7BLzu2zozWW589yzmgo3NU
-Gff0xF/vx7XCYwZxTTjnHgYS0FwotSdIyFThtFVYJZo188ipl63s2MOSEzJCsWoJ
-YA+toUJi1O5yuJ9iFix8JCgtsp8RcRUm3MUQgCu5mr5i/6gDbk9gNF3dWausYqKx
-UFVs6KXlkd6aPNWMdmZHU+9ibnQO2spNBq+gdmEWprdERtmgE2wfv08JSTIgfo7V
-x+UowB8wYoM4+o3/7AEgG/g5vHbVJpRqrgR6v+kLoW45il25WDfvzPQtpTD6/PGz
-6dE1L3uQnLU0XaECAwEAATANBgkqhkiG9w0BAQsFAAOCAQEACm+ZaiddI+X1xT+Y
-QSBZ1/Ft/UL2d3+p1YyRV03ESB3QGQu5/zGvXrem/dFqAhgSQwjjBNR0s0uz3BC/
-XNBhYyzpIvvIb3YsDhO08VS8soEuYsREPfO/eQCKrmTsGUsbaQV1M/79ghsGkpD2
-lSufAR8kyscmp6FRvmpNCWigneDuHFrDBNanMtd8PLMxOcCFwH/kjObH61LbHS9z
-uWC0tivgAd6n3qCGjpplw2VY/cN0XAHLFzyS5CAu6N4lZvLWcPqKLGJO1vevTaml
-VZ5il3bOgM9OVuouB7Yx97EowRVDHifb3GCaI3NyKLL7JIizrS8WfWG1emHV996m
-yxiEgg==
------END CERTIFICATE-----
-`
+// validTestCert is a self-signed certificate generated per test run so it never expires
+var validTestCert = generateTestCert()
+
+func generateTestCert() string {
+	priv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		panic(err)
+	}
+
+	now := time.Now()
+	template := x509.Certificate{
+		SerialNumber: big.NewInt(1),
+		Subject:      pkix.Name{CommonName: "Test CA"},
+		NotBefore:    now.Add(-time.Hour),
+		NotAfter:     now.Add(24 * time.Hour),
+	}
+	certDER, err := x509.CreateCertificate(rand.Reader, &template, &template, &priv.PublicKey, priv)
+	if err != nil {
+		panic(err)
+	}
+
+	return string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: certDER}))
+}
 
 func createTestBundle(certCount int) []byte {
 	var bundle strings.Builder
